@@ -1,0 +1,197 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  CAJERO
+  COCINERO
+  MESERO
+}
+
+model User{
+  id String @id @default(uuid())
+  name String
+  email String @unique
+  passwordHash String @map("password_hash")
+  role Role @default(MESERO)
+  isActive Boolean @default(true) @map("is_active")
+  cashShifts CashShift[]
+  orders Order[]
+  internalConsumptions Order[] @relation("OrderConsumedBy")
+  auditLogs AuditLog[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  
+  @@map("users")
+} 
+
+model Category {
+  id String @id @default(uuid())
+  name String @unique
+  isActive Boolean @default(true) @map("is_active")
+  products Product[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("categories")
+}
+
+enum ProductType {
+  ELABORACION_PROPIA
+  TERMINADO
+  TICKET_ACTIVIDAD
+}
+
+model Product{
+  id String @id @default(uuid())
+  name String
+  barcode String? @unique
+  description String?
+  price Int
+  productType ProductType @default(ELABORACION_PROPIA) @map("product_type")
+  requiresKitchen Boolean @default(true) @map("requires_kitchen")
+  isAvailable Boolean @default(true) @map("is_available")
+  categoryId String @map("category_id")
+  category Category @relation(fields:[categoryId], references:[id])
+  orderItems OrderItem[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("products")
+}
+
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+}
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
+}
+
+enum OrderStatus {
+  PENDING
+  IN_KITCHEN
+  READY
+  DELIVERED
+  PAID
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  DEBIT
+  CREDIT
+  TRANSFER
+  INTERNAL_CONSUMPTION
+}
+
+enum MovementType {
+  INCOME
+  EXPENSE
+}
+
+model DiningTable {
+  id String @id @default(uuid())
+  number Int @unique
+  code String? @unique
+  capacity Int @default(4)
+  status TableStatus @default(AVAILABLE)
+  isActive Boolean @default(true) @map("is_active")
+  orders Order[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("dining_tables")
+}
+
+model CashShift {
+  id String @id @default(uuid())
+  openedById String @map("opened_by_id")
+  openedBy User @relation(fields:[openedById], references:[id])
+  openingAmount Int @map("opening_amount")
+  closingAmount Int? @map("closing_amonunt")
+  status ShiftStatus @default(OPEN)
+  openedAt DateTime @default(now()) @map("opened_at")
+  closedAt DateTime? @map("closed_at")
+  orders Order[]
+  movements CashMovement[]
+
+  @@map("cash_shifts")
+}
+
+model CashMovement {
+  id          String       @id @default(uuid())
+  cashShiftId String       @map("cash_shift_id")
+  cashShift   CashShift    @relation(fields: [cashShiftId], references: [id])
+  type        MovementType
+  amount      Int
+  reason      String
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  @@map("cash_movements")
+}
+
+model Order {
+  id String @id @default(uuid())
+  orderNumber Int @default(autoincrement()) @map("order_number")
+  status OrderStatus @default(PENDING)
+  total Int @default(0)
+  paymentMethod PaymentMethod? @map("payment_method")
+  notes String?
+  cancelReason String? @map("cancel_reason")
+  userId String @map("user_id")
+  user User @relation(fields: [userId], references:[id])
+  consumedById String? @map("consumed_by_id")
+  consumedBy User? @relation("OrderConsumedBy", fields: [consumedById], references: [id])
+  tableId String? @map("table_id")
+  table DiningTable? @relation(fields:[tableId], references:[id]  )
+  cashShiftId String? @map("cash_shift_id")
+  cashShift CashShift? @relation(fields:[cashShiftId], references:[id])
+  items OrderItem[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id String @id @default(uuid())
+  orderId String @map("order_id")
+  order Order @relation(fields:[orderId], references:[id] , onDelete: Cascade)
+  productId String @map("product_id")
+  product Product @relation(fields:[productId], references:[id])
+  quantity Int
+  unitPrice Int @map("unit_price")
+  notes String?
+
+  @@map("order_items")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?  @map("user_id")
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  entity    String
+  entityId  String   @map("entity_id")
+  details   Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("audit_logs")
+}
+

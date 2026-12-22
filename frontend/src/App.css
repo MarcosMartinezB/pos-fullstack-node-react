@@ -1,0 +1,54 @@
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { Layout } from "./components/Layout";
+import { LoginPage } from "./pages/LoginPage";
+
+function Placeholder({ title }: { title: string }) {
+  return (
+    <div className="bg-white border border-stone-200 rounded-xl p-6">
+      <h2 className="text-lg font-semibold text-stone-900">{title}</h2>
+      <p className="mt-1 text-sm text-stone-500">Módulo en construcción.</p>
+    </div>
+  );
+}
+
+function AppRoutes() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-sm text-stone-500">
+        Cargando sesión...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginPage />;
+  }
+
+  const defaultRoute = user.role === "COCINERO" ? "/kitchen" : "/pos";
+
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route path="/pos" element={<Placeholder title="POS Ventas" />} />
+        <Route path="/kitchen" element={<Placeholder title="Monitor de Cocina KDS" />} />
+        <Route path="/tables" element={<Placeholder title="Gestión de Mesas" />} />
+        <Route path="/shifts" element={<Placeholder title="Caja y Turnos" />} />
+        <Route path="/catalog" element={<Placeholder title="Catálogo de Productos" />} />
+        <Route path="*" element={<Navigate to={defaultRoute} replace />} />
+      </Route>
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}

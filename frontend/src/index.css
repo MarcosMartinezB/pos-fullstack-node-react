@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    @apply bg-zinc-100 text-zinc-900 antialiased selection:bg-zinc-900 selection:text-white;
+    touch-action: manipulation;
+  }
+}
